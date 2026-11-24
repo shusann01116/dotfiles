@@ -188,6 +188,8 @@ test('判断待ちの選択肢を押すと、その答えが送信される', as
   expect((await ui.findAll({ type: 'Button' })).map(b => b.text)).toEqual(['更新', 'A', 'B'])
   await ui.press({ key: 'ask-0-1' })
   expect(sent).toEqual(['「方式を選ぶ」への回答: B'])
+  expect((await texts(ui)).join('\n')).not.toContain('方式を選ぶ')
+  expect((await texts(ui)).join('\n')).toContain('あなたの判断待ち (1)')
   await ui.unmount()
 })
 

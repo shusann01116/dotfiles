@@ -261,13 +261,12 @@ const refreshPr = async ($: EngineInterface): Promise<void> => {
   }
 }
 
-// 選択肢を押したら答えを送り、同じボタンを二度押せないよう帯から外す。次の更新で項目ごと消える。
+// 選択肢を押したら答えを送り、ペインと帯の両方から項目を消す。
+// 押す前に走り出した要約は答えを知らず項目を戻してしまうので、結果を捨てる（答えのターン終了で取り直す）。
 const answer = ($: EngineInterface, ask: Ask, option: string): void => {
+  latest++
   void $.prompt.submit({ text: `「${ask.text}」への回答: ${option}`, asUser: true })
-  void update($, board, b => ({
-    ...b,
-    asks: b.asks.map(a => (a.text === ask.text ? { ...a, isCurrent: false } : a)),
-  }))
+  void update($, board, b => ({ ...b, asks: b.asks.filter(a => a.text !== ask.text) }))
 }
 
 const refresh = ($: EngineInterface): Promise<unknown> => Promise.all([refreshBoard($), refreshPr($)])
