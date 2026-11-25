@@ -144,7 +144,8 @@ test('PR があると番号と状態が出て、押すとブラウザで開く',
 
   const ui = await $.ui.mount(PANE)
   const all = [(await ui.find({ type: 'Button', key: 'open-https://github.com/o/r/pull/3470' }))?.text ?? '', ...(await texts(ui))].join('\n')
-  expect(all).toContain('o/r #3470 Draft')
+  expect(all).toContain('o/r #3470')
+  expect(all).toContain('◌ Draft')
   expect(all).toMatch(/指摘 2/)
   expect(all).toMatch(/CI ✓/)
   expect(await ui.findAll({ type: 'Link' })).toEqual([])
@@ -385,7 +386,8 @@ test('会話に出た別ブランチ・別リポジトリの PR も、現在の�
   await settle()
 
   const ui = await $.ui.mount(PANE)
-  expect((await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => t.includes('#'))).toEqual(['x/y #12 Ready'])
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => t.includes('#'))).toEqual(['x/y #12'])
+  expect((await texts(ui)).join('\n')).toContain('● Ready')
   expect(asked.find(a => a.includes('graphql'))).toEqual(expect.arrayContaining(['owner=x', 'repo=y']))
   await ui.unmount()
 })

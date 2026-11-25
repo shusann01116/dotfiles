@@ -271,12 +271,24 @@ const answer = ($: EngineInterface, ask: Ask, option: string): void => {
 
 const refresh = ($: EngineInterface): Promise<unknown> => Promise.all([refreshBoard($), refreshPr($)])
 
-const STATUS = { draft: 'Draft', open: 'Ready', merged: 'Merged', closed: 'Closed' } as const
-const CI = { pass: 'CI ✓', fail: 'CI ✗', pending: 'CI …', none: 'CI なし' } as const
-const REVIEW: Record<string, string> = {
-  APPROVED: '承認済み',
-  CHANGES_REQUESTED: '修正依頼',
-  REVIEW_REQUIRED: 'レビュー待ち',
+// 状態・CI・レビューは同じ並びの属性として、アイコンと色を付けて出す。
+type Badge = { text: string; color?: 'green' | 'red' | 'yellow' | 'magenta' }
+const STATUS: Record<Pr['status'], Badge> = {
+  draft: { text: '◌ Draft' },
+  open: { text: '● Ready', color: 'green' },
+  merged: { text: '◆ Merged', color: 'magenta' },
+  closed: { text: '✕ Closed', color: 'red' },
+}
+const CI: Record<Pr['ci'], Badge> = {
+  pass: { text: 'CI ✓', color: 'green' },
+  fail: { text: 'CI ✗', color: 'red' },
+  pending: { text: 'CI …', color: 'yellow' },
+  none: { text: 'CI なし' },
+}
+const REVIEW: Record<string, Badge> = {
+  APPROVED: { text: '✔ 承認済み', color: 'green' },
+  CHANGES_REQUESTED: { text: '✎ 修正依頼', color: 'red' },
+  REVIEW_REQUIRED: { text: '◷ レビュー待ち', color: 'yellow' },
 }
 
 export const register: Register = on => {
@@ -376,7 +388,6 @@ export const register: Register = on => {
         {`${title} (${count})`}
       </Text>
     )
-    const CI_COLOR = { pass: 'green', fail: 'red', pending: 'yellow', none: undefined } as const
 
     return (
       <Box flexDirection="column">
@@ -390,15 +401,24 @@ export const register: Register = on => {
         {prError && <Text color="red">{`PR: ${prError}`}</Text>}
         {prs.length === 0 && <Text dimColor>PR なし</Text>}
         {prs.map(pr => (
-          <Box key={`pr-${pr.url}`} flexDirection="row" flexWrap="wrap" columnGap={1}>
+          // 1 行目に名前（開くボタン）、2 行目に属性を字下げして並べ、名前の長さで属性の位置がずれないようにする。
+          <Box key={`pr-${pr.url}`} flexDirection="column">
             {/* Link は OSC 8 を通さない端末で URL が並んでしまうので、押すとブラウザで開くボタンにする。 */}
             <Button key={`open-${pr.url}`} onPress={() => void $.process.run(['gh', 'pr', 'view', pr.url, '--web'])}>
-              {`${new URL(pr.url).pathname.split('/').slice(1, 3).join('/')} #${pr.number} ${STATUS[pr.status]}`}
+              {`${new URL(pr.url).pathname.split('/').slice(1, 3).join('/')} #${pr.number}`}
             </Button>
-            <Text color={CI_COLOR[pr.ci]}>{CI[pr.ci]}</Text>
-            {REVIEW[pr.review] && <Text>{REVIEW[pr.review]}</Text>}
-            {pr.unresolved > 0 && <Text color="yellow">{`指摘 ${pr.unresolved}`}</Text>}
-            {pr.hasConflict && <Text color="red">競合あり</Text>}
+            <Box key={`badges-${pr.url}`} flexDirection="row" flexWrap="wrap" columnGap={2} paddingLeft={2}>
+              {[STATUS[pr.status], CI[pr.ci], REVIEW[pr.review]].map(
+                (badge, i) =>
+                  badge && (
+                    <Text key={`badge-${i}`} color={badge.color} dimColor={!badge.color}>
+                      {badge.text}
+                    </Text>
+                  ),
+              )}
+              {pr.unresolved > 0 && <Text color="yellow">{`指摘 ${pr.unresolved}`}</Text>}
+              {pr.hasConflict && <Text color="red">競合あり</Text>}
+            </Box>
           </Box>
         ))}
         {rule('rule-summary')}
