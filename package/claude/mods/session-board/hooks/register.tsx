@@ -343,6 +343,12 @@ export const register: Register = on => {
         text: `「${decision}」について議論したい。そう決めた理由と、他に取りうる選択肢、それぞれの得失を説明して。実装は私が答えるまで進めないで。`,
         asUser: true,
       })
+    // 用意された選択肢に当てはまらない答え方もできるよう、判断ごとに相談の入口を置く。
+    const discussAsk = (ask: Ask) =>
+      void $.prompt.submit({
+        text: `「${ask.text}」について、示された選択肢以外も含めて相談したい。考えられる選択肢とそれぞれの得失を挙げて。私が決めるまで進めないで。`,
+        asUser: true,
+      })
     const rule = (key: string) => (
       <Box key={key}>
         <Text dimColor wrap="truncate">
@@ -385,7 +391,10 @@ export const register: Register = on => {
         {prs.length === 0 && <Text dimColor>PR なし</Text>}
         {prs.map(pr => (
           <Box key={`pr-${pr.url}`} flexDirection="row" flexWrap="wrap" columnGap={1}>
-            <Link href={pr.url}>{`#${pr.number} ${STATUS[pr.status]}`}</Link>
+            {/* Link は OSC 8 を通さない端末で URL が並んでしまうので、押すとブラウザで開くボタンにする。 */}
+            <Button key={`open-${pr.url}`} onPress={() => void $.process.run(['gh', 'pr', 'view', pr.url, '--web'])}>
+              {`${new URL(pr.url).pathname.split('/').slice(1, 3).join('/')} #${pr.number} ${STATUS[pr.status]}`}
+            </Button>
             <Text color={CI_COLOR[pr.ci]}>{CI[pr.ci]}</Text>
             {REVIEW[pr.review] && <Text>{REVIEW[pr.review]}</Text>}
             {pr.unresolved > 0 && <Text color="yellow">{`指摘 ${pr.unresolved}`}</Text>}
@@ -426,15 +435,16 @@ export const register: Register = on => {
               </Box>
               <Box key={`ask-${i}-body`} flexDirection="column" flexGrow={1} flexShrink={1}>
                 {wrapped(ask.text, itemColumns)}
-                {ask.options.length > 0 && (
-                  <Box key={`ask-${i}-options`} flexDirection="row" flexWrap="wrap" columnGap={1}>
-                    {ask.options.map((option, j) => (
-                      <Button key={`ask-${i}-${j}`} onPress={() => answer($, ask, option)}>
-                        {option}
-                      </Button>
-                    ))}
-                  </Box>
-                )}
+                <Box key={`ask-${i}-options`} flexDirection="row" flexWrap="wrap" columnGap={1}>
+                  {ask.options.map((option, j) => (
+                    <Button key={`ask-${i}-${j}`} onPress={() => answer($, ask, option)}>
+                      {option}
+                    </Button>
+                  ))}
+                  <Button key={`ask-${i}-discuss`} dimColor onPress={() => discussAsk(ask)}>
+                    議論する
+                  </Button>
+                </Box>
               </Box>
             </Box>
           ))}

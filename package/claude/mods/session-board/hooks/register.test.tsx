@@ -122,9 +122,10 @@ test('6 件以上と非文字列は切る', async ($, on) => {
   await ui.unmount()
 })
 
-test('PR があると番号と状態が出る', async ($, on) => {
+test('PR があると番号と状態が出て、押すとブラウザで開く', async ($, on) => {
+  const asked: string[][] = []
   engine(on, [], (_, e) =>
-    e.argv.includes('graphql')
+    (asked.push([...e.argv]), e.argv.includes('graphql'))
       ? out('2\n')
       : out(
           JSON.stringify({
@@ -142,11 +143,13 @@ test('PR があると番号と状態が出る', async ($, on) => {
   await settle()
 
   const ui = await $.ui.mount(PANE)
-  const all = [(await ui.find({ type: 'Link' }))?.text ?? '', ...(await texts(ui))].join('\n')
-  expect(all).toMatch(/#3470/)
-  expect(all).toMatch(/Draft/)
+  const all = [(await ui.find({ type: 'Button', key: 'open-https://github.com/o/r/pull/3470' }))?.text ?? '', ...(await texts(ui))].join('\n')
+  expect(all).toContain('o/r #3470 Draft')
   expect(all).toMatch(/指摘 2/)
   expect(all).toMatch(/CI ✓/)
+  expect(await ui.findAll({ type: 'Link' })).toEqual([])
+  await ui.press({ key: 'open-https://github.com/o/r/pull/3470' })
+  expect(asked.at(-1)).toEqual(['gh', 'pr', 'view', 'https://github.com/o/r/pull/3470', '--web'])
   await ui.unmount()
 })
 
@@ -167,7 +170,7 @@ test('gh が PR なし以外の理由で失敗したら前回の PR を残す', 
 
   const ui = await $.ui.mount(PANE)
   const all = (await texts(ui)).join('\n')
-  expect((await ui.find({ type: 'Link' }))?.text).toMatch(/#3470/)
+  expect((await ui.find({ type: 'Button', key: 'open-https://github.com/o/r/pull/3470' }))?.text).toContain('o/r #3470')
   expect(all).toMatch(/更新失敗/)
   await ui.unmount()
 })
@@ -185,9 +188,11 @@ test('判断待ちの選択肢を押すと、その答えが送信される', as
 
   const ui = await $.ui.mount(PANE)
   expect((await texts(ui)).join('\n')).toContain('選択肢なし')
-  expect((await ui.findAll({ type: 'Button' })).map(b => b.text)).toEqual(['更新', 'A', 'B'])
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.text)).toEqual(['更新', 'A', 'B', '議論する', '議論する'])
+  await ui.press({ key: 'ask-1-discuss' })
+  expect(sent.at(-1)).toMatch(/^「選択肢なし」について、示された選択肢以外も含めて相談したい/)
   await ui.press({ key: 'ask-0-1' })
-  expect(sent).toEqual(['「方式を選ぶ」への回答: B'])
+  expect(sent.at(-1)).toEqual('「方式を選ぶ」への回答: B')
   expect((await texts(ui)).join('\n')).not.toContain('方式を選ぶ')
   expect((await texts(ui)).join('\n')).toContain('あなたの判断待ち (1)')
   await ui.unmount()
@@ -380,7 +385,7 @@ test('会話に出た別ブランチ・別リポジトリの PR も、現在の�
   await settle()
 
   const ui = await $.ui.mount(PANE)
-  expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual([other])
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => t.includes('#'))).toEqual(['x/y #12 Ready'])
   expect(asked.find(a => a.includes('graphql'))).toEqual(expect.arrayContaining(['owner=x', 'repo=y']))
   await ui.unmount()
 })
