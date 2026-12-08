@@ -23,8 +23,11 @@
       linuxSystems = [ "x86_64-linux" "aarch64-linux" ];
       allSystems = [ darwinSystem ] ++ linuxSystems;
 
+      # Unfree packages pulled from nixpkgs (everything else unfree goes through Homebrew).
+      nixpkgsConfig.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) [ "antigravity-cli" ];
+
       mkHome = system: extraModules: home-manager.lib.homeManagerConfiguration {
-        pkgs = nixpkgs.legacyPackages.${system};
+        pkgs = import nixpkgs { inherit system; config = nixpkgsConfig; };
         extraSpecialArgs = { inherit inputs; };
         modules = [ ./modules/home ] ++ extraModules;
       };
@@ -38,6 +41,7 @@
           ./hosts/shusann-mac
           home-manager.darwinModules.home-manager
           {
+            nixpkgs.config = nixpkgsConfig;
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "backup";

@@ -20,6 +20,7 @@
     ghq
     gh
     yazi
+    antigravity-cli # agy (unfree; allowed in flake.nix)
     # cross-platform CLI moved off Homebrew (curated from `brew leaves`)
     act
     cloc
