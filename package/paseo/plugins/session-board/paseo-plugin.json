@@ -1,0 +1,7 @@
+{
+  "id": "session-board",
+  "name": "Session board",
+  "requirements": {
+    "paseo": ">=0.21.5"
+  }
+}
