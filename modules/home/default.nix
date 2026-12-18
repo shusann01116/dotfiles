@@ -6,6 +6,7 @@
     ./dotfiles.nix
     ./symlinks.nix
     ./claude.nix
+    ./gemini.nix
   ];
 
   home.username = "shusann";
