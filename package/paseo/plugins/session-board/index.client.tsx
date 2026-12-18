@@ -7,12 +7,13 @@ import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import React from "react";
 import { Text, View } from "react-native";
+import { BoardActions } from "./client/board-actions";
+import type { BoardAsk } from "./shared/board";
 
 type Board = {
   summary?: string[];
   decisions?: string[];
-  asks?: string[];
-  updatedAt?: string;
+  asks?: BoardAsk[];
 };
 
 const labels = {
@@ -26,12 +27,20 @@ function Board({ params, theme }: PluginAgentPanelProps) {
     params.agentId,
     (agent) => agent.metadata.sessionBoard,
   ) as Board | null;
-  const { foreground, foregroundMuted, surface0 } = theme.colors;
+  const {
+    foreground,
+    foregroundMuted,
+    surface0,
+    surface1,
+    border,
+    accent,
+    accentForeground,
+  } = theme.colors;
   const sections = [
     { id: "asks", title: "あなたの判断待ち", lines: board?.asks ?? [] },
     {
       id: "decisions",
-      title: "Claude が決めたこと",
+      title: "自分で決めたこと",
       lines: board?.decisions ?? [],
     },
     { id: "summary", title: "概要", lines: board?.summary ?? [] },
@@ -39,36 +48,124 @@ function Board({ params, theme }: PluginAgentPanelProps) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: surface0 }}
-      contentContainerStyle={{ padding: 12, gap: 12 }}
+      contentContainerStyle={{ padding: 12, gap: 16 }}
     >
-      <Text style={{ color: foregroundMuted, fontSize: 12 }}>
-        {board?.updatedAt
-          ? "更新 " + new Date(board.updatedAt).toLocaleTimeString()
-          : "まだ報告がありません"}
-      </Text>
-      {sections.map(({ id, title, lines }) => (
-        <View key={id} style={{ gap: 4 }}>
-          <Text
-            style={{ color: foregroundMuted, fontSize: 12, fontWeight: "600" }}
+      {sections.map(({ id, title, lines }) => {
+        const needsAnswer = id === "asks" && lines.length > 0;
+        return (
+          <View
+            key={id}
+            style={{
+              backgroundColor: surface1,
+              borderColor: needsAnswer ? accent : border,
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 14,
+              gap: 12,
+            }}
           >
-            {title}
-          </Text>
-          {lines.map((line, i) => (
-            <Text key={i} style={{ color: foreground }}>
-              {labels.bullet}
-              {line}
-            </Text>
-          ))}
-          {lines.length ? null : (
-            <Text style={{ color: foregroundMuted }}>{labels.empty}</Text>
-          )}
-        </View>
-      ))}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <Text
+                accessibilityRole="header"
+                style={{
+                  flex: 1,
+                  color: foreground,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  fontWeight: "600",
+                }}
+              >
+                {title}
+              </Text>
+              <View
+                style={{
+                  minWidth: 26,
+                  paddingHorizontal: 7,
+                  paddingVertical: 2,
+                  alignItems: "center",
+                  borderRadius: 6,
+                  backgroundColor: needsAnswer ? accent : surface0,
+                }}
+              >
+                <Text
+                  accessibilityLabel={`${lines.length} 件`}
+                  style={{
+                    color: needsAnswer ? accentForeground : foregroundMuted,
+                    fontSize: 12,
+                    lineHeight: 18,
+                    fontWeight: "600",
+                  }}
+                >
+                  {lines.length}
+                </Text>
+              </View>
+            </View>
+            <View style={{ gap: id === "summary" ? 8 : 16 }}>
+              {lines.map((line, i) => {
+                const item = typeof line === "string" ? { text: line } : line;
+                return (
+                  <View key={`${id}:${i}:${item.text}`} style={{ gap: 8 }}>
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                      <Text
+                        style={{
+                          color: foregroundMuted,
+                          fontSize: 13,
+                          lineHeight: 21,
+                        }}
+                      >
+                        {labels.bullet}
+                      </Text>
+                      <Text
+                        style={{
+                          flex: 1,
+                          color: foreground,
+                          fontSize: 13,
+                          lineHeight: 21,
+                        }}
+                      >
+                        {item.text}
+                      </Text>
+                    </View>
+                    {id !== "summary" ? (
+                      <View style={{ paddingLeft: 19 }}>
+                        <BoardActions
+                          agentId={params.agentId}
+                          section={title}
+                          text={item.text}
+                          answers={id === "asks" ? item.answers : undefined}
+                          theme={theme}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+              {lines.length ? null : (
+                <Text
+                  style={{
+                    color: foregroundMuted,
+                    fontSize: 13,
+                    lineHeight: 21,
+                  }}
+                >
+                  {labels.empty}
+                </Text>
+              )}
+            </View>
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
 
-/** Open this agent's board from the fixed composer controls. */
+/** Reveal this agent's board in the Explorer beside Files and Changes. */
 function OpenBoard({ agentId, workspaceId }: PluginComposerPillItemProps) {
   const layout = useWorkspaceLayout(workspaceId);
   return (
@@ -77,10 +174,14 @@ function OpenBoard({ agentId, workspaceId }: PluginComposerPillItemProps) {
       label="セッションボード"
       title="セッションボードを開く"
       onPress={() => {
-        layout.open(
+        const { tabId } = layout.open(
           { panelId: "board", params: { agentId } },
-          { placement: { type: "beside" } },
+          { placement: { type: "explorer" } },
         );
+        // Reused tabs retain their old pane until explicitly moved.
+        layout.move(tabId, { type: "explorer" });
+        layout.explorer.show();
+        layout.focus(tabId);
       }}
     />
   );
@@ -97,7 +198,7 @@ export default function contribute(client: PluginClientContext) {
     id: "board",
     title: "Session board",
     icon: "ListChecks",
-    locations: ["explorer", "workspace"],
+    locations: ["explorer"],
     minWidth: 280,
     Component: Board,
   });
