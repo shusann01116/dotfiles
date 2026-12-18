@@ -1,4 +1,4 @@
-<!-- This standalone plugin overview has no prescribed repository heading list. -->
+<!-- This plugin overview has no prescribed repository heading list. -->
 <!-- markdownlint-disable MD043 -->
 
 # Session board

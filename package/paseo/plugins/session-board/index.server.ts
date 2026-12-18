@@ -21,11 +21,9 @@ const updateBoard = defineAgentTool({
     asks: lines("あなたがユーザーに求めていて、まだ答えが出ていない判断。"),
   }),
   async execute(board, { agent, paseo }) {
-    await paseo.agents
-      .ref(agent.id)
-      .setMetadata({
-        sessionBoard: { ...board, updatedAt: new Date().toISOString() },
-      });
+    await paseo.agents.ref(agent.id).setMetadata({
+      sessionBoard: { ...board, updatedAt: new Date().toISOString() },
+    });
     return { text: "ok" };
   },
 });
