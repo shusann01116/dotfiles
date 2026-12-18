@@ -1,3 +1,6 @@
+<!-- This standalone plugin overview has no prescribed repository heading list. -->
+<!-- markdownlint-disable MD043 -->
+
 # Session board
 
 チャットが流れても、このセッションの現在地が見えるようにするエージェント単位のペイン。
